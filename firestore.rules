@@ -1,0 +1,169 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Helpers
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidModuleId(moduleId) {
+      return moduleId in [
+        'tasks',
+        'timeline',
+        'subjects',
+        'syllabusFiles',
+        'projects',
+        'quantara',
+        'scholarships',
+        'entertainment',
+        'exploreTopics',
+        'brainDumps',
+        'focusHistory',
+        'socialInbox'
+      ];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'onboardingComplete', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'schoolTimings',
+          'wakeTime',
+          'sleepTime',
+          'examLabel',
+          'examDate',
+          'projectsSummary',
+          'preferredEnv',
+          'planningMode',
+          'energyLevel',
+          'moodLabel',
+          'onboardingComplete',
+          'selectedSubjects',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.onboardingComplete is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('schoolTimings' in data) || (data.schoolTimings is string && data.schoolTimings.size() <= 60))
+        && (!('wakeTime' in data) || (data.wakeTime is string && data.wakeTime.size() <= 10))
+        && (!('sleepTime' in data) || (data.sleepTime is string && data.sleepTime.size() <= 10))
+        && (!('examLabel' in data) || (data.examLabel is string && data.examLabel.size() <= 80))
+        && (!('examDate' in data) || (data.examDate is string && data.examDate.size() <= 40))
+        && (!('projectsSummary' in data) || (data.projectsSummary is string && data.projectsSummary.size() <= 200))
+        && (!('preferredEnv' in data) || (data.preferredEnv in ['desk', 'bed', 'noisy']))
+        && (!('planningMode' in data) || (data.planningMode in ['normal', 'low-energy', 'busy-noisy']))
+        && (!('energyLevel' in data) || (data.energyLevel in ['low', 'medium', 'high']))
+        && (!('moodLabel' in data) || (data.moodLabel is string && data.moodLabel.size() <= 40))
+        && (!('selectedSubjects' in data) || (
+          data.selectedSubjects is list
+          && data.selectedSubjects.size() <= 10
+          && (data.selectedSubjects.size() == 0 || data.selectedSubjects[0] is string)
+        ));
+    }
+
+    function isValidWorkspaceModule(data, userId, moduleId) {
+      return data.keys().hasAll(['ownerId', 'moduleType', 'schemaVersion', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'moduleType', 'items', 'payload', 'schemaVersion', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.moduleType is string && data.moduleType == moduleId && isValidModuleId(data.moduleType)
+        && data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('items' in data) || (data.items is list && data.items.size() <= 200))
+        && (!('payload' in data) || (data.payload is map));
+    }
+
+    // Strict per-user private profile & settings
+    match /users/{userId}/private/profile {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'schoolTimings',
+          'wakeTime',
+          'sleepTime',
+          'examLabel',
+          'examDate',
+          'projectsSummary',
+          'preferredEnv',
+          'planningMode',
+          'energyLevel',
+          'moodLabel',
+          'onboardingComplete',
+          'selectedSubjects',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // Strict per-user workspace modules (tasks, planner, study, projects, QUANTARA, scholarships, entertainment, wellness)
+    match /users/{userId}/modules/{moduleId} {
+      allow get: if isValidId(userId) && isValidId(moduleId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isValidId(moduleId)
+        && isValidModuleId(moduleId)
+        && isOwner(userId)
+        && isValidWorkspaceModule(incoming(), userId, moduleId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidId(moduleId)
+        && isValidModuleId(moduleId)
+        && isOwner(userId)
+        && isValidWorkspaceModule(incoming(), userId, moduleId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().moduleType == existing().moduleType
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'items',
+          'payload',
+          'schemaVersion',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(moduleId) && isOwner(userId);
+    }
+  }
+}

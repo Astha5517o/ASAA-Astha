@@ -1,0 +1,325 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome &amp; Onboarding — ASAA</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="6ff85724311e3e4f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#F7F4FC',
+        'on-background': '#252541',
+        'surface': '#FFFFFF',
+        'on-surface': '#252541',
+        'surface-cream': '#FBF8F3',
+        'surface-lavender': '#E8E2F8',
+        'on-surface-lavender': '#252541',
+        'surface-sage': '#DCEBDD',
+        'on-surface-sage': '#1F3524',
+        'surface-peach': '#F8E7DB',
+        'on-surface-peach': '#3D2618',
+        'surface-academic': '#DCE6F4',
+        'on-surface-academic': '#1F2E42',
+        'primary': '#5C569B',
+        'on-primary': '#FFFFFF',
+        'brand-lavender': '#7770B8',
+        'on-brand-lavender': '#0A0A0A',
+        'secondary-text': '#646278',
+        'outline': '#E2DCF0',
+        'outline-strong': '#C9C3E5',
+        'success': '#2E6B42',
+        'on-success': '#FFFFFF',
+        'warning': '#9A6310',
+        'on-warning': '#FFFFFF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        '2xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Nunito"', 'sans-serif'],
+        'headline': ['"Nunito"', 'sans-serif'],
+        'title': ['"Nunito"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .clay-card {
+      box-shadow: 0 10px 28px -6px rgba(37, 37, 65, 0.08), inset 0 2px 4px rgba(255, 255, 255, 0.9);
+    }
+    .clay-btn {
+      box-shadow: 0 6px 16px -4px rgba(92, 86, 155, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-screen max-w-md mx-auto px-page-margin py-gutter-xl flex flex-col gap-section">
+
+    <!-- Top Brand Header -->
+    <header class="flex items-center justify-between">
+      <div class="flex items-center gap-gutter-sm">
+        <div class="w-10 h-10 rounded-md bg-surface-lavender border border-outline-strong flex items-center justify-center clay-card">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3C9.5 6.5 7 9.5 7 13.5C7 16.5 9.2 19 12 19C14.8 19 17 16.5 17 13.5C17 9.5 14.5 6.5 12 3Z" fill="#5C569B"></path>
+            <path d="M12 10V19" stroke="#F7F4FC" stroke-width="1.8" stroke-linecap="round"></path>
+            <circle cx="12" cy="21" r="1.5" fill="#7770B8"></circle>
+          </svg>
+        </div>
+        <div class="flex flex-col">
+          <span data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface leading-none">ASAA</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Calm Companion</span>
+        </div>
+      </div>
+
+      <span data-design-text-token="label-md" class="font-label text-label-md px-gutter-md py-gutter-xs rounded-full bg-surface text-secondary-text border border-outline">
+        Step 1 of 2
+      </span>
+    </header>
+
+    <!-- Mascot & Hero Intro -->
+    <section class="flex flex-col items-center text-center gap-gutter-lg">
+      <div class="relative flex flex-col items-center gap-gutter-md">
+        <div class="w-28 h-28 rounded-2xl bg-surface p-gutter-xs border border-outline clay-card overflow-hidden">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBELkesuTrrL1N0ODnzja9dEtStMo-mwvH84HgcNtiyQb0BlPzYNZYVCnoM5TbUyHGLfz2YsiM9lCQ4NqAN6IUS1G3JgCPXAf8exRvBqjBI7Gd9grG4cDB94TsI1lv8rVp-OdQ5BAYg8fpfJr1SN2D5xLxn4vNsCXNusm8CEt-wPwz6bnPD3qT3fFa_2NmU4yy719fgXxdTt41CiHz1Q5EHCzVIrt17rlJ55b00HOIS0h_mI3H0" alt="ASAA plant-inspired companion mascot" class="w-full h-full object-cover rounded-xl" data-stitch-original-src="a884fcb9aeb9daa3===../../images/asaa_mascot.jpg">
+        </div>
+        <div class="bg-surface-lavender text-on-surface-lavender px-gutter-lg py-gutter-sm rounded-full border border-outline-strong">
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-lavender">
+            &#34;Hi Astha, I&#39;m ASAA. Let&#39;s take things one calm step at a time.&#34;
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-on-surface text-balance">
+          Let&#39;s make room for what matters.
+        </h1>
+        <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-md" class="font-body text-body-md text-secondary-text text-pretty max-w-prose">
+          Your studies, ideas, projects and personal growth — organised in one peaceful place.
+        </p>
+        <p data-design-text-token="label-md" class="font-label text-label-md text-primary">
+          Grow at your own pace. Build beyond limits.
+        </p>
+      </div>
+    </section>
+
+    <!-- How ASAA Reduces Daily Confusion -->
+    <section aria-label="How ASAA helps" class="bg-surface-cream rounded-xl p-gutter-lg border border-outline clay-card grid grid-cols-1 gap-gutter-md">
+      <div class="flex items-start gap-gutter-md">
+        <span class="w-8 h-8 rounded-full bg-surface-lavender text-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">explore</span>
+        </span>
+        <div class="flex flex-col">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">One clear next step</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">No endless to-do lists. ASAA picks what fits your current time and energy.</p>
+        </div>
+      </div>
+      <div class="flex items-start gap-gutter-md">
+        <span class="w-8 h-8 rounded-full bg-surface-academic text-on-surface-academic flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">hearing</span>
+        </span>
+        <div class="flex flex-col">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Built for real home environments</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Adapts when your home is noisy or when you are studying on your bed.</p>
+        </div>
+      </div>
+      <div class="flex items-start gap-gutter-md">
+        <span class="w-8 h-8 rounded-full bg-surface-sage text-on-surface-sage flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">spa</span>
+        </span>
+        <div class="flex flex-col">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Encouragement without pressure</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">No harsh streaks or guilt—restart your day anytime you need a fresh start.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Personalisation Setup Card -->
+    <section aria-label="Personalise your workspace" class="bg-surface rounded-xl p-gutter-xl border border-outline clay-card flex flex-col gap-gutter-lg">
+      <div class="flex items-center justify-between">
+        <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Your gentle setup</h2>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Editable anytime</span>
+      </div>
+
+      <!-- Academic Subjects -->
+      <div class="flex flex-col gap-gutter-sm">
+        <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Academic subjects</span>
+        <div class="flex flex-wrap gap-gutter-sm" id="subject-chips">
+          <button type="button" data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="true" class="subject-chip px-gutter-md py-gutter-xs rounded-full bg-surface-academic text-on-surface-academic border border-outline-strong">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Physics</span>
+          </button>
+          <button type="button" data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="true" class="subject-chip px-gutter-md py-gutter-xs rounded-full bg-surface-academic text-on-surface-academic border border-outline-strong">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Chemistry</span>
+          </button>
+          <button type="button" data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="true" class="subject-chip px-gutter-md py-gutter-xs rounded-full bg-surface-academic text-on-surface-academic border border-outline-strong">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Mathematics</span>
+          </button>
+          <button type="button" data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="true" class="subject-chip px-gutter-md py-gutter-xs rounded-full bg-surface-academic text-on-surface-academic border border-outline-strong">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Computer Science</span>
+          </button>
+          <button type="button" data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="true" class="subject-chip px-gutter-md py-gutter-xs rounded-full bg-surface-academic text-on-surface-academic border border-outline-strong">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Artificial Intelligence</span>
+          </button>
+          <button type="button" data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="true" class="subject-chip px-gutter-md py-gutter-xs rounded-full bg-surface-academic text-on-surface-academic border border-outline-strong">
+            <span data-design-text-token="label-md" class="font-label text-label-md">English</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- School & Sleep Timings -->
+      <div class="grid grid-cols-2 gap-gutter-md">
+        <div class="bg-background rounded-md p-gutter-md border border-outline flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-secondary-text">School timings</span>
+          <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">07:30 – 14:15</span>
+        </div>
+        <div class="bg-background rounded-md p-gutter-md border border-outline flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-secondary-text">Wake &amp; sleep</span>
+          <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">06:00 / 22:30</span>
+        </div>
+      </div>
+
+      <!-- Upcoming Exams & Projects -->
+      <div class="grid grid-cols-1 gap-gutter-sm">
+        <div class="bg-surface-lavender rounded-md p-gutter-md border border-outline flex items-center justify-between">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-secondary-text">Upcoming examinations</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-lavender">PT2 Exams (Sample placeholder: Jan 15)</span>
+          </div>
+          <span class="material-symbols-outlined text-primary" aria-hidden="true">edit_calendar</span>
+        </div>
+
+        <div class="bg-surface-cream rounded-md p-gutter-md border border-outline flex items-center justify-between">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-secondary-text">Important projects &amp; goals</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Farmer Buddy, Robotics, QUANTARA · MEXT</span>
+          </div>
+          <span class="material-symbols-outlined text-primary" aria-hidden="true">rocket_launch</span>
+        </div>
+      </div>
+
+      <!-- Preferred Study Environment -->
+      <div class="flex flex-col gap-gutter-sm">
+        <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Preferred study environment</span>
+        <div class="flex flex-wrap gap-gutter-sm" id="env-chips">
+          <button type="button" data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="env-chip inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface text-on-surface border border-outline">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">desk</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Quiet desk</span>
+          </button>
+          <button type="button" data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="env-chip inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-peach text-on-surface-peach border border-outline-strong">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">bed</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Bed / shared room</span>
+          </button>
+          <button type="button" data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="env-chip inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface text-on-surface border border-outline">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">volume_up</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Noisy home</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary CTA -->
+    <footer class="flex flex-col items-center gap-gutter-sm pb-gutter-lg">
+      <a href="../home-dashboard/HomeDashboard.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-lg rounded-full bg-primary text-on-primary clay-btn hover:opacity-95 active:scale-95 transition-transform duration-state-change ease-state-change">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Start my journey</span>
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+      </a>
+      <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">
+        You can adjust all preferences anytime in Profile.
+      </p>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      const subjectChips = document.querySelectorAll('.subject-chip');
+      subjectChips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          const pressed = chip.getAttribute('aria-pressed') === 'true';
+          chip.setAttribute('aria-pressed', String(!pressed));
+          if (pressed) {
+            chip.classList.remove('bg-surface-academic', 'text-on-surface-academic', 'border-outline-strong');
+            chip.classList.add('bg-surface', 'text-secondary-text', 'border-outline');
+          } else {
+            chip.classList.add('bg-surface-academic', 'text-on-surface-academic', 'border-outline-strong');
+            chip.classList.remove('bg-surface', 'text-secondary-text', 'border-outline');
+          }
+        });
+      });
+
+      const envChips = document.querySelectorAll('.env-chip');
+      envChips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          envChips.forEach(function (c) {
+            c.classList.remove('bg-surface-peach', 'text-on-surface-peach', 'border-outline-strong');
+            c.classList.add('bg-surface', 'text-on-surface', 'border-outline');
+          });
+          chip.classList.remove('bg-surface', 'text-on-surface', 'border-outline');
+          chip.classList.add('bg-surface-peach', 'text-on-surface-peach', 'border-outline-strong');
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

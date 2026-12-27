@@ -1,0 +1,6 @@
+{
+  "name": "ASAA — Calm Companion",
+  "description": "A calm personal study, daily planning, project, and wellness companion designed to help you focus and grow at your own pace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
