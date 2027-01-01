@@ -45,7 +45,8 @@ service cloud.firestore {
         'exploreTopics',
         'brainDumps',
         'focusHistory',
-        'socialInbox'
+        'socialInbox',
+        'preferencesExtra'
       ];
     }
 
@@ -164,6 +165,70 @@ service cloud.firestore {
           'updatedAt'
         ]);
       allow delete: if isValidId(userId) && isValidId(moduleId) && isOwner(userId);
+    }
+
+    function isValidFileChunk(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'fileId',
+          'chunkIndex',
+          'totalChunks',
+          'mimeType',
+          'fileName',
+          'data',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'fileId',
+          'chunkIndex',
+          'totalChunks',
+          'mimeType',
+          'fileName',
+          'data',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.fileId is string && isValidId(data.fileId)
+        && data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex < 25
+        && data.totalChunks is int && data.totalChunks >= 1 && data.totalChunks <= 25
+        && data.chunkIndex < data.totalChunks
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 750000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Strict per-user chunked binary file storage (test paper PDFs, images, certificates)
+    match /users/{userId}/fileChunks/{chunkId} {
+      allow get: if isValidId(userId) && isValidId(chunkId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isValidId(chunkId)
+        && isOwner(userId)
+        && isValidFileChunk(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidId(chunkId)
+        && isOwner(userId)
+        && isValidFileChunk(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().fileId == existing().fileId
+        && incoming().chunkIndex == existing().chunkIndex
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'totalChunks',
+          'mimeType',
+          'fileName',
+          'data',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(chunkId) && isOwner(userId);
     }
   }
 }

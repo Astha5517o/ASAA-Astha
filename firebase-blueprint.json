@@ -44,7 +44,8 @@
             "exploreTopics",
             "brainDumps",
             "focusHistory",
-            "socialInbox"
+            "socialInbox",
+            "preferencesExtra"
           ]
         },
         "items": { "type": "array" },
@@ -54,6 +55,33 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "moduleType", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "CloudFileChunk": {
+      "title": "CloudFileChunk",
+      "description": "Owner-scoped chunked base64 binary storage for cross-device synced test papers and certificates.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fileId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chunkIndex": { "type": "number" },
+        "totalChunks": { "type": "number" },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "data": { "type": "string", "minLength": 1, "maxLength": 750000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "fileId",
+        "chunkIndex",
+        "totalChunks",
+        "mimeType",
+        "fileName",
+        "data",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -64,6 +92,10 @@
     "/users/{userId}/modules/{moduleId}": {
       "schema": { "$ref": "#/entities/WorkspaceModule" },
       "description": "User-scoped domain data modules synced to Firestore with strict ownership enforcement."
+    },
+    "/users/{userId}/fileChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/CloudFileChunk" },
+      "description": "Chunked base64 binary data for uploaded test paper PDFs, images, and certificates synced across devices."
     }
   }
 }

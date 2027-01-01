@@ -22,6 +22,7 @@ import {
 } from '../types';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { BottomSheet } from '../components/BottomSheet';
+import { SelectDropdown } from '../components/SelectDropdown';
 import { SocialChatView } from './SocialChatView';
 
 interface SocialInboxScreenProps {
@@ -900,15 +901,16 @@ export function SocialInboxScreen({
                       placeholder="@username"
                       className="rounded-xl border border-outline bg-surface px-gutter-md py-gutter-xs font-body text-[13px] min-h-[40px]"
                     />
-                    <select
+                    <SelectDropdown
+                      ariaLabel="Checking window"
                       value={remWindow}
-                      onChange={(e) => setRemWindow(e.target.value)}
-                      aria-label="Checking window"
-                      className="rounded-xl border border-outline bg-surface px-gutter-md py-gutter-xs font-body text-[13px] min-h-[40px]"
-                    >
-                      <option value={socialInbox.window1}>{socialInbox.window1} window</option>
-                      <option value={socialInbox.window2}>{socialInbox.window2} window</option>
-                    </select>
+                      onChange={(v) => setRemWindow(v)}
+                      options={[
+                        { value: socialInbox.window1, label: `${socialInbox.window1} window` },
+                        { value: socialInbox.window2, label: `${socialInbox.window2} window` },
+                      ]}
+                      className="bg-surface min-h-[40px]"
+                    />
                   </div>
                   <div className="flex items-center gap-gutter-xs">
                     <input

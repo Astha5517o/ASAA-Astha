@@ -11,7 +11,7 @@ import {
 } from 'firebase/firestore';
 import { AppState } from '../types';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { INITIAL_STATE } from '../data/initialState';
+import { createCleanUserState, INITIAL_STATE, mergeMissingDefaults } from '../data/initialState';
 
 const ARRAY_MODULES = [
   'tasks',
@@ -24,14 +24,23 @@ const ARRAY_MODULES = [
   'focusHistory',
 ] as const;
 
-const OBJECT_MODULES = ['quantara', 'scholarships', 'entertainment', 'socialInbox'] as const;
+const OBJECT_MODULES = [
+  'quantara',
+  'scholarships',
+  'entertainment',
+  'socialInbox',
+  'preferencesExtra',
+] as const;
 
 export interface LoadedCloudWorkspace {
   state: AppState;
   existingModuleIds: string[];
 }
 
-export async function loadCloudWorkspace(userId: string): Promise<LoadedCloudWorkspace | null> {
+export async function loadCloudWorkspace(
+  userId: string,
+  isOwner = false
+): Promise<LoadedCloudWorkspace | null> {
   const profilePath = `users/${userId}/private/profile`;
   try {
     const profileSnap = await getDoc(doc(db, 'users', userId, 'private', 'profile'));
@@ -61,45 +70,67 @@ export async function loadCloudWorkspace(userId: string): Promise<LoadedCloudWor
         : fallback;
     };
 
+    const baseState = isOwner ? INITIAL_STATE : createCleanUserState('');
     const existingModuleIds = Array.from(modMap.keys());
-    const rawSocial = getPayload('socialInbox', INITIAL_STATE.socialInbox);
-    return {
-      state: {
-        preferences: {
-          ...INITIAL_STATE.preferences,
-          name: String(pData.name ?? INITIAL_STATE.preferences.name),
-          schoolTimings: String(pData.schoolTimings ?? INITIAL_STATE.preferences.schoolTimings),
-          wakeTime: String(pData.wakeTime ?? INITIAL_STATE.preferences.wakeTime),
-          sleepTime: String(pData.sleepTime ?? INITIAL_STATE.preferences.sleepTime),
-          examLabel: String(pData.examLabel ?? INITIAL_STATE.preferences.examLabel),
-          examDate: String(pData.examDate ?? INITIAL_STATE.preferences.examDate),
-          projectsSummary: String(pData.projectsSummary ?? INITIAL_STATE.preferences.projectsSummary),
-          preferredEnv: pData.preferredEnv ?? INITIAL_STATE.preferences.preferredEnv,
-          planningMode: pData.planningMode ?? INITIAL_STATE.preferences.planningMode,
-          energyLevel: pData.energyLevel ?? INITIAL_STATE.preferences.energyLevel,
-          moodLabel: String(pData.moodLabel ?? INITIAL_STATE.preferences.moodLabel),
-          onboardingComplete: Boolean(pData.onboardingComplete),
-          selectedSubjects: Array.isArray(pData.selectedSubjects)
-            ? (pData.selectedSubjects as string[])
-            : INITIAL_STATE.preferences.selectedSubjects,
+    const rawSocial = getPayload('socialInbox', baseState.socialInbox);
+    const rawExtra = getPayload<Partial<AppState['preferences']>>('preferencesExtra', {});
+    const assembled: AppState = {
+      preferences: {
+        ...baseState.preferences,
+        ...rawExtra,
+        workspaceMode: isOwner ? 'owner' : 'general',
+        interests: Array.isArray(rawExtra.interests)
+          ? rawExtra.interests
+          : baseState.preferences.interests,
+        focusGoals: Array.isArray(rawExtra.focusGoals)
+          ? rawExtra.focusGoals
+          : baseState.preferences.focusGoals,
+        subjectDurations: {
+          ...baseState.preferences.subjectDurations,
+          ...(rawExtra.subjectDurations ?? {}),
         },
-        tasks: getItems('tasks', INITIAL_STATE.tasks),
-        timeline: getItems('timeline', INITIAL_STATE.timeline),
-        subjects: getItems('subjects', INITIAL_STATE.subjects),
-        syllabusFiles: getItems('syllabusFiles', INITIAL_STATE.syllabusFiles),
-        projects: getItems('projects', INITIAL_STATE.projects),
-        exploreTopics: getItems('exploreTopics', INITIAL_STATE.exploreTopics),
-        brainDumps: getItems('brainDumps', INITIAL_STATE.brainDumps),
-        focusHistory: getItems('focusHistory', INITIAL_STATE.focusHistory),
-        quantara: getPayload('quantara', INITIAL_STATE.quantara),
-        scholarships: getPayload('scholarships', INITIAL_STATE.scholarships),
-        entertainment: getPayload('entertainment', INITIAL_STATE.entertainment),
-        socialInbox: {
-          ...INITIAL_STATE.socialInbox,
-          ...rawSocial,
-          reminders: Array.isArray(rawSocial?.reminders) ? rawSocial.reminders : [],
+        subjectConfidence: {
+          ...baseState.preferences.subjectConfidence,
+          ...(rawExtra.subjectConfidence ?? {}),
         },
+        longTermMemories: Array.isArray(rawExtra.longTermMemories)
+          ? rawExtra.longTermMemories.slice(0, 40)
+          : [],
+        name: String(pData.name ?? baseState.preferences.name),
+        schoolTimings: String(pData.schoolTimings ?? baseState.preferences.schoolTimings),
+        wakeTime: String(pData.wakeTime ?? baseState.preferences.wakeTime),
+        sleepTime: String(pData.sleepTime ?? baseState.preferences.sleepTime),
+        examLabel: String(pData.examLabel ?? baseState.preferences.examLabel),
+        examDate: String(pData.examDate ?? baseState.preferences.examDate),
+        projectsSummary: String(pData.projectsSummary ?? baseState.preferences.projectsSummary),
+        preferredEnv: pData.preferredEnv ?? baseState.preferences.preferredEnv,
+        planningMode: pData.planningMode ?? baseState.preferences.planningMode,
+        energyLevel: pData.energyLevel ?? baseState.preferences.energyLevel,
+        moodLabel: String(pData.moodLabel ?? baseState.preferences.moodLabel),
+        onboardingComplete: Boolean(pData.onboardingComplete),
+        selectedSubjects: Array.isArray(pData.selectedSubjects)
+          ? (pData.selectedSubjects as string[])
+          : baseState.preferences.selectedSubjects,
       },
+      tasks: getItems('tasks', baseState.tasks),
+      timeline: getItems('timeline', baseState.timeline),
+      subjects: getItems('subjects', baseState.subjects),
+      syllabusFiles: getItems('syllabusFiles', baseState.syllabusFiles),
+      projects: getItems('projects', baseState.projects),
+      exploreTopics: getItems('exploreTopics', baseState.exploreTopics),
+      brainDumps: getItems('brainDumps', baseState.brainDumps),
+      focusHistory: getItems('focusHistory', baseState.focusHistory),
+      quantara: getPayload('quantara', baseState.quantara),
+      scholarships: getPayload('scholarships', baseState.scholarships),
+      entertainment: getPayload('entertainment', baseState.entertainment),
+      socialInbox: {
+        ...baseState.socialInbox,
+        ...rawSocial,
+        reminders: Array.isArray(rawSocial?.reminders) ? rawSocial.reminders : [],
+      },
+    };
+    return {
+      state: isOwner ? mergeMissingDefaults(assembled) : assembled,
       existingModuleIds,
     };
   } catch (error) {
@@ -188,13 +219,42 @@ export async function seedFullCloudWorkspace(
     await saveCloudModule(userId, key, { items: state[key] as unknown[] }, true);
   }
   for (const key of OBJECT_MODULES) {
-    await saveCloudModule(
-      userId,
-      key,
-      { payload: state[key] as unknown as Record<string, unknown> },
-      true
-    );
+    const payload =
+      key === 'preferencesExtra'
+        ? extractPreferencesExtra(state.preferences)
+        : (state[key] as unknown as Record<string, unknown>);
+    await saveCloudModule(userId, key, { payload }, true);
   }
+}
+
+export function extractPreferencesExtra(
+  prefs: AppState['preferences']
+): Record<string, unknown> {
+  return {
+    workspaceMode: prefs.workspaceMode ?? 'general',
+    currentClass: prefs.currentClass ?? '',
+    schoolName: prefs.schoolName ?? '',
+    class10Percentage: prefs.class10Percentage ?? '',
+    targetPercentage: prefs.targetPercentage ?? '',
+    academicGoals: prefs.academicGoals ?? '',
+    schoolStart: prefs.schoolStart ?? '08:00',
+    schoolEnd: prefs.schoolEnd ?? '14:30',
+    hasFixedSchoolHours: prefs.hasFixedSchoolHours !== false,
+    availableStudyHours: prefs.availableStudyHours ?? 3,
+    interests: prefs.interests ?? [],
+    focusGoals: prefs.focusGoals ?? [],
+    scholarshipTargets: prefs.scholarshipTargets ?? '',
+    subjectDurations: prefs.subjectDurations ?? {},
+    subjectConfidence: prefs.subjectConfidence ?? {},
+    breakDurationMinutes: prefs.breakDurationMinutes ?? 10,
+    preferredBreakActivities: prefs.preferredBreakActivities ?? '',
+    entertainmentActivities: prefs.entertainmentActivities ?? '',
+    dayType: prefs.dayType ?? 'school',
+    ...(prefs.lastMorningCheckIn ? { lastMorningCheckIn: prefs.lastMorningCheckIn } : {}),
+    longTermMemories: Array.isArray(prefs.longTermMemories)
+      ? prefs.longTermMemories.slice(0, 40)
+      : [],
+  };
 }
 
 export function exportStateBackup(state: AppState): void {

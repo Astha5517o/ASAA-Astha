@@ -19,8 +19,19 @@ import {
   RotateCcw,
   Trash2,
   Pencil,
+  Bell,
+  BellOff,
 } from 'lucide-react';
 import {
+  areAlertsEnabled,
+  getNotificationPermission,
+  requestNotificationPermission,
+  setAlertsEnabled,
+  unlockAlertAudio,
+} from '../services/notificationService';
+import { PageHeader } from '../components/PageHeader';
+import {
+  DayType,
   PlanningMode,
   PriorityLevel,
   ScreenId,
@@ -28,20 +39,25 @@ import {
   TimelineCategory,
 } from '../types';
 import { getTodayDayIndex } from '../data/initialState';
-import { suggestAlternativeTime } from '../services/recommendationEngine';
 import { BottomSheet } from '../components/BottomSheet';
+import { SelectDropdown } from '../components/SelectDropdown';
 
 interface MyDayScreenProps {
   timeline: TimelineBlock[];
   planningMode: PlanningMode;
+  dayType: DayType;
+  schoolTimings: string;
   wakeTime: string;
   sleepTime: string;
   onSetPlanningMode: (mode: PlanningMode) => void;
+  onSetDayType: (dayType: DayType) => void;
+  onGenerateSmartDay: (dayOfWeek: number, dayType: DayType) => void;
+  onGenerateWeeklyExamPlan?: () => void;
   onToggleBlock: (blockId: string) => void;
-  onMarkMissedAndSuggest: (blockId: string, newTime: string) => void;
-  onShiftRemaining: (minutes: number) => void;
-  onSwitchOffline: () => void;
-  onMoveNonUrgentTomorrow: () => void;
+  onRescheduleMissed: (blockId: string) => { movedToDay: number; newTime: string };
+  onShiftRemaining: (minutes: number, dayOfWeek: number) => void;
+  onSwitchOffline: (dayOfWeek: number) => void;
+  onMoveNonUrgentTomorrow: (dayOfWeek: number) => void;
   onRestoreTomorrow: () => void;
   onAddBlock: (block: Omit<TimelineBlock, 'id' | 'done'>) => void;
   onUpdateBlock: (block: TimelineBlock) => void;
@@ -49,6 +65,13 @@ interface MyDayScreenProps {
   onStartFocusFromBlock: (block: TimelineBlock) => void;
   onNavigate: (screen: ScreenId) => void;
 }
+
+const DAY_TYPES: { id: DayType; label: string }[] = [
+  { id: 'school', label: 'School day' },
+  { id: 'holiday', label: 'Holiday' },
+  { id: 'exam', label: 'Exam prep' },
+  { id: 'weekend', label: 'Weekend' },
+];
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -138,11 +161,16 @@ const CATEGORY_META: Record<
 export function MyDayScreen({
   timeline,
   planningMode,
-  wakeTime,
-  sleepTime,
+  dayType,
+  schoolTimings,
+  wakeTime: _wakeTime,
+  sleepTime: _sleepTime,
   onSetPlanningMode,
+  onSetDayType,
+  onGenerateSmartDay,
+  onGenerateWeeklyExamPlan,
   onToggleBlock,
-  onMarkMissedAndSuggest,
+  onRescheduleMissed,
   onShiftRemaining,
   onSwitchOffline,
   onMoveNonUrgentTomorrow,
@@ -227,54 +255,107 @@ export function MyDayScreen({
   };
 
   const handleMissedSuggest = (block: TimelineBlock) => {
-    const alt = suggestAlternativeTime(
-      dayBlocks.map((b) => b.time),
-      wakeTime,
-      sleepTime
-    );
-    onMarkMissedAndSuggest(block.id, alt);
-    setFeedback(`Moved "${block.title}" to a realistic open slot at ${alt} while preserving breaks & meals.`);
+    const result = onRescheduleMissed(block.id);
+    if (result.movedToDay === block.dayOfWeek) {
+      setFeedback(`Moved "${block.title}" to an open slot at ${result.newTime} today — no duplicates created.`);
+    } else {
+      setFeedback(`Today is full — moved "${block.title}" calmly to ${DAYS[result.movedToDay]} at ${result.newTime} with zero duplicates.`);
+    }
+  };
+
+  const [alertsOn, setAlertsOn] = useState<boolean>(() => areAlertsEnabled());
+  const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>(() =>
+    getNotificationPermission()
+  );
+
+  const handleToggleAlerts = async () => {
+    unlockAlertAudio();
+    if (!alertsOn) {
+      setAlertsOn(true);
+      setAlertsEnabled(true);
+      const perm = await requestNotificationPermission();
+      setNotifPerm(perm);
+      setFeedback(
+        perm === 'granted'
+          ? 'Schedule alerts & timer notifications enabled (5 min before & start time).'
+          : 'Sound & in-app alerts ON (allow notifications in browser settings for lock-screen alerts).'
+      );
+    } else if (notifPerm === 'default') {
+      const perm = await requestNotificationPermission();
+      setNotifPerm(perm);
+      setFeedback(
+        perm === 'granted'
+          ? 'Phone/browser notifications enabled for schedule alerts!'
+          : 'Notifications blocked in browser — in-app sound alerts stay ON.'
+      );
+    } else {
+      setAlertsOn(false);
+      setAlertsEnabled(false);
+      setFeedback('Schedule alerts muted.');
+    }
   };
 
   return (
     <div className="flex flex-col">
-      {/* Header */}
-      <header className="px-page-margin md:px-10 pt-gutter-xl md:pt-10 pb-gutter-md flex items-center justify-between gap-gutter-md">
-        <div className="flex items-center gap-gutter-sm">
+      <PageHeader
+        title="My day"
+        subtitle={viewMode === 'daily' ? `${DAYS[selectedDay]} · ${dayType} schedule` : 'Weekly plan'}
+        leading={
           <button
             type="button"
             onClick={() => onNavigate('home')}
             aria-label="Back to Home"
-            className="w-10 h-10 rounded-full bg-surface border border-outline flex items-center justify-center text-on-surface hover:bg-surface-lavender transition-colors shrink-0"
+            className="w-10 h-10 rounded-full bg-surface border border-outline asaa-card asaa-interactive flex items-center justify-center text-on-surface shrink-0"
           >
             <ArrowLeft className="w-5 h-5" aria-hidden="true" />
           </button>
-          <h1 className="font-headline text-[24px] leading-[30px] md:text-[28px] tracking-[-0.2px] font-bold text-on-surface">
-            My day
-          </h1>
-        </div>
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={handleToggleAlerts}
+              title={
+                alertsOn
+                  ? notifPerm === 'granted'
+                    ? 'Schedule alerts & notifications ON'
+                    : 'Tap to enable browser/phone alerts'
+                  : 'Schedule alerts muted'
+              }
+              aria-label={alertsOn ? 'Toggle schedule alerts' : 'Enable schedule alerts'}
+              className={`w-10 h-10 rounded-full border asaa-card asaa-interactive flex items-center justify-center shrink-0 ${
+                alertsOn
+                  ? 'bg-surface-lavender text-primary border-outline-strong'
+                  : 'bg-surface text-secondary-text border-outline'
+              }`}
+            >
+              {alertsOn ? (
+                <Bell className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <BellOff className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => openAdd(selectedDay)}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-full bg-surface text-on-surface border border-outline asaa-card asaa-interactive font-label text-[12px] font-bold"
+            >
+              <Plus className="w-4 h-4 text-primary" aria-hidden="true" />
+              <span className="hidden sm:inline">Add block</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRescheduleOpen(true)}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full bg-primary text-on-primary clay-btn font-label text-[12px] font-bold whitespace-nowrap"
+            >
+              <CalendarSync className="w-4 h-4" aria-hidden="true" />
+              <span>Reschedule</span>
+            </button>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-gutter-sm">
-          <button
-            type="button"
-            onClick={() => openAdd(selectedDay)}
-            className="inline-flex items-center gap-1 min-h-[40px] px-gutter-md py-gutter-sm rounded-full bg-surface text-on-surface border border-outline font-label text-[12px] font-bold hover:bg-surface-cream transition-colors"
-          >
-            <Plus className="w-4 h-4 text-primary" aria-hidden="true" />
-            <span className="hidden sm:inline">Add block</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setRescheduleOpen(true)}
-            className="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-lg py-gutter-sm rounded-full bg-surface-lavender text-primary border border-outline-strong shadow-sm active:scale-[0.97] transition-transform font-label text-[12px] font-bold whitespace-nowrap"
-          >
-            <CalendarSync className="w-4 h-4" aria-hidden="true" />
-            <span>Reschedule</span>
-          </button>
-        </div>
-      </header>
-
-      <main className="px-page-margin md:px-10 flex flex-col gap-gutter-md">
+      <main className="px-5 md:px-10 flex flex-col gap-4 md:gap-5">
         {/* Daily / Weekly Switch & Three Planning Modes */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
           <div className="inline-flex items-center gap-1 p-1 rounded-full bg-surface border border-outline self-start">
@@ -327,6 +408,52 @@ export function MyDayScreen({
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Day Type & One-Tap Smart Timetable Generator */}
+        <div className="bg-surface-cream rounded-3xl p-4 md:p-5 border border-outline asaa-card flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {DAY_TYPES.map((dt) => (
+              <button
+                key={dt.id}
+                type="button"
+                onClick={() => onSetDayType(dt.id)}
+                className={`px-2.5 py-1 rounded-full font-label text-[11px] font-bold border transition-colors ${
+                  dayType === dt.id
+                    ? 'bg-surface-lavender text-primary border-outline-strong'
+                    : 'bg-surface text-secondary-text border-outline'
+                }`}
+              >
+                {dt.label}
+              </button>
+            ))}
+            {dayType === 'school' && (
+              <span className="font-mono text-[11px] text-secondary-text ml-1">
+                School {schoolTimings}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (viewMode === 'weekly' && onGenerateWeeklyExamPlan) {
+                onGenerateWeeklyExamPlan();
+                setFeedback(
+                  'Built a 7-day weekly timetable aligned to your exam dates, syllabus chapters, and uploaded test PDFs.'
+                );
+              } else {
+                onGenerateSmartDay(selectedDay, dayType);
+                setFeedback(
+                  `Built a balanced ${dayType} timetable for ${DAYS[selectedDay]} keeping your exact subject durations, breaks & leisure.`
+                );
+              }
+            }}
+            className="min-h-[40px] px-gutter-md py-1.5 rounded-full bg-primary text-on-primary font-label text-[12px] font-bold clay-btn whitespace-nowrap"
+          >
+            {viewMode === 'weekly' && onGenerateWeeklyExamPlan
+              ? 'Build 7-day exam plan'
+              : `Build ${DAYS[selectedDay]} timetable`}
+          </button>
         </div>
 
         {/* Day Selector Strip */}
@@ -576,9 +703,9 @@ export function MyDayScreen({
           <button
             type="button"
             onClick={() => {
-              onShiftRemaining(30);
+              onShiftRemaining(30, selectedDay);
               setRescheduleOpen(false);
-              setFeedback('Shifted remaining study & project blocks +30 min (meals & family time preserved).');
+              setFeedback(`Shifted ${DAYS[selectedDay]}'s remaining study & project blocks +30 min (meals & family time preserved).`);
             }}
             className="w-full min-h-[52px] py-gutter-md px-gutter-lg rounded-xl bg-surface-lavender text-on-surface-lavender font-label text-[14px] font-bold text-left hover:opacity-90 transition-opacity"
           >
@@ -587,9 +714,9 @@ export function MyDayScreen({
           <button
             type="button"
             onClick={() => {
-              onSwitchOffline();
+              onSwitchOffline(selectedDay);
               setRescheduleOpen(false);
-              setFeedback('Adapted remaining blocks for offline / noisy-home study.');
+              setFeedback(`Adapted ${DAYS[selectedDay]}'s remaining blocks for offline / noisy-home study.`);
             }}
             className="w-full min-h-[52px] py-gutter-md px-gutter-lg rounded-xl bg-surface-peach text-on-surface-peach font-label text-[14px] font-bold text-left hover:opacity-90 transition-opacity"
           >
@@ -598,9 +725,9 @@ export function MyDayScreen({
           <button
             type="button"
             onClick={() => {
-              onMoveNonUrgentTomorrow();
+              onMoveNonUrgentTomorrow(selectedDay);
               setRescheduleOpen(false);
-              setFeedback('Moved non-urgent tasks to tomorrow. Breathe easy.');
+              setFeedback(`Moved ${DAYS[selectedDay]}'s non-urgent tasks to tomorrow. Breathe easy.`);
             }}
             className="w-full min-h-[52px] py-gutter-md px-gutter-lg rounded-xl bg-surface-cream text-on-surface border border-outline font-label text-[14px] font-bold text-left hover:bg-surface-lavender transition-colors"
           >
@@ -653,36 +780,40 @@ export function MyDayScreen({
           </label>
 
           <div className="grid grid-cols-3 gap-gutter-sm">
-            <label className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1">
               <span className="font-label text-[12px] font-bold text-secondary-text">Category</span>
-              <select
+              <SelectDropdown
+                size="sm"
+                ariaLabel="Category"
                 value={formCategory}
-                onChange={(e) => setFormCategory(e.target.value as TimelineCategory)}
-                className="rounded-xl border border-outline bg-background px-gutter-sm py-gutter-sm font-body text-[12px] text-on-surface"
-              >
-                <option value="study">Study</option>
-                <option value="science">Physics</option>
-                <option value="chemistry">Chemistry</option>
-                <option value="robotics">Project</option>
-                <option value="break">Break</option>
-                <option value="meal">Meal</option>
-                <option value="family">Family</option>
-                <option value="walk">Walk</option>
-                <option value="leisure">Leisure</option>
-              </select>
-            </label>
-            <label className="flex flex-col gap-1">
+                onChange={(v) => setFormCategory(v as TimelineCategory)}
+                options={[
+                  { value: 'study', label: 'Study' },
+                  { value: 'science', label: 'Physics' },
+                  { value: 'chemistry', label: 'Chemistry' },
+                  { value: 'robotics', label: 'Project' },
+                  { value: 'break', label: 'Break' },
+                  { value: 'meal', label: 'Meal' },
+                  { value: 'family', label: 'Family' },
+                  { value: 'walk', label: 'Walk' },
+                  { value: 'leisure', label: 'Leisure' },
+                ]}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
               <span className="font-label text-[12px] font-bold text-secondary-text">Priority</span>
-              <select
+              <SelectDropdown
+                size="sm"
+                ariaLabel="Priority"
                 value={formPriority}
-                onChange={(e) => setFormPriority(e.target.value as PriorityLevel)}
-                className="rounded-xl border border-outline bg-background px-gutter-sm py-gutter-sm font-body text-[12px] text-on-surface"
-              >
-                <option value="high">High</option>
-                <option value="medium">Medium</option>
-                <option value="low">Low</option>
-              </select>
-            </label>
+                onChange={(v) => setFormPriority(v as PriorityLevel)}
+                options={[
+                  { value: 'high', label: 'High' },
+                  { value: 'medium', label: 'Medium' },
+                  { value: 'low', label: 'Low' },
+                ]}
+              />
+            </div>
             <label className="flex flex-col gap-1">
               <span className="font-label text-[12px] font-bold text-secondary-text">Deadline</span>
               <input

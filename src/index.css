@@ -1,31 +1,33 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #F7F4FC;
-  --color-on-background: #252541;
+  --color-background: #F6F3FB;
+  --color-on-background: #1F1F38;
   --color-surface: #FFFFFF;
-  --color-on-surface: #252541;
-  --color-surface-cream: #FBF8F3;
-  --color-surface-lavender: #E8E2F8;
-  --color-on-surface-lavender: #252541;
-  --color-surface-sage: #DCEBDD;
-  --color-on-surface-sage: #1F3524;
-  --color-surface-peach: #F8E7DB;
-  --color-on-surface-peach: #3D2618;
-  --color-surface-academic: #DCE6F4;
-  --color-on-surface-academic: #1F2E42;
-  --color-primary: #5C569B;
+  --color-on-surface: #1F1F38;
+  --color-surface-container-low: #F3EFFA;
+  --color-surface-cream: #FBF7F1;
+  --color-surface-lavender: #EAE4FA;
+  --color-on-surface-lavender: #221F44;
+  --color-surface-sage: #E0EFE2;
+  --color-on-surface-sage: #1D3B26;
+  --color-surface-peach: #FAE9DD;
+  --color-on-surface-peach: #432818;
+  --color-surface-academic: #E1EAF7;
+  --color-on-surface-academic: #1D314A;
+  --color-primary: #5750A3;
+  --color-primary-hover: #4A448F;
   --color-on-primary: #FFFFFF;
-  --color-brand-lavender: #7770B8;
+  --color-brand-lavender: #7B74C4;
   --color-on-brand-lavender: #0A0A0A;
-  --color-secondary-text: #646278;
-  --color-outline: #E2DCF0;
-  --color-outline-strong: #C9C3E5;
-  --color-success: #2E6B42;
+  --color-secondary-text: #625F7A;
+  --color-outline: #E5E0F2;
+  --color-outline-strong: #CCC5E6;
+  --color-success: #2C7A4B;
   --color-on-success: #FFFFFF;
-  --color-warning: #9A6310;
+  --color-warning: #B46E12;
   --color-on-warning: #FFFFFF;
-  --color-error: #BA1A1A;
+  --color-error: #C22D2D;
   --color-on-error: #FFFFFF;
 
   --font-display: "Nunito", ui-rounded, system-ui, sans-serif;
@@ -35,7 +37,7 @@
   --font-label: "Lato", system-ui, -apple-system, sans-serif;
   --font-mono: "Spline Sans Mono", ui-monospace, monospace;
 
-  --radius-sm: 8px;
+  --radius-sm: 10px;
   --radius-md: 16px;
   --radius-lg: 20px;
   --radius-xl: 24px;
@@ -52,10 +54,19 @@
 
 @layer base {
   html {
-    background-color: #F7F4FC;
-    color: #252541;
+    background-color: #F6F3FB;
+    color: #1F1F38;
     font-family: var(--font-body);
     -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-image:
+      radial-gradient(ellipse 70% 50% at 8% -5%, rgba(226, 218, 250, 0.55) 0%, transparent 60%),
+      radial-gradient(ellipse 55% 45% at 96% 8%, rgba(220, 238, 224, 0.48) 0%, transparent 62%),
+      radial-gradient(ellipse 50% 45% at 85% 95%, rgba(248, 231, 219, 0.35) 0%, transparent 60%);
+    background-attachment: fixed;
   }
 
   button,
@@ -68,45 +79,107 @@
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible {
-    outline: 2px solid #5C569B;
+    outline: 2px solid #5750A3;
     outline-offset: 2px;
   }
 }
 
+/* Uniform Elevated Surface System */
+.asaa-card,
 .clay-card {
   box-shadow:
-    0 10px 28px -6px rgba(37, 37, 65, 0.08),
-    inset 0 2px 4px rgba(255, 255, 255, 0.9);
+    0 6px 20px -8px rgba(31, 31, 56, 0.08),
+    0 1px 2px rgba(31, 31, 56, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
+.asaa-card-lg,
 .clay-card-lg {
   box-shadow:
-    0 14px 36px -8px rgba(37, 37, 65, 0.1),
-    inset 0 2px 6px rgba(255, 255, 255, 0.95);
+    0 14px 36px -10px rgba(31, 31, 56, 0.12),
+    0 2px 6px rgba(31, 31, 56, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.asaa-interactive {
+  transition:
+    transform 170ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 170ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 170ms ease,
+    background-color 170ms ease;
+}
+
+.asaa-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 12px 26px -10px rgba(87, 80, 163, 0.18),
+    0 2px 6px rgba(31, 31, 56, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.asaa-interactive:active {
+  transform: translateY(0) scale(0.982);
 }
 
 .clay-btn {
   box-shadow:
-    0 6px 16px -4px rgba(92, 86, 155, 0.35),
-    inset 0 1px 1px rgba(255, 255, 255, 0.35);
+    0 8px 20px -6px rgba(87, 80, 163, 0.42),
+    inset 0 1px 1px rgba(255, 255, 255, 0.3);
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms ease;
 }
 
+.clay-btn:hover {
+  filter: brightness(1.04);
+  box-shadow:
+    0 11px 24px -6px rgba(87, 80, 163, 0.48),
+    inset 0 1px 1px rgba(255, 255, 255, 0.36);
+}
+
+.clay-btn:active {
+  transform: scale(0.972);
+}
+
+/* Smooth Transitions & Tactile Micro-Animations */
 .sheet-enter {
-  animation: sheetSlideUp 220ms cubic-bezier(0.2, 0, 0, 1) forwards;
+  animation: sheetSlideUp 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .fade-enter {
   animation: fadeIn 180ms ease-out forwards;
 }
 
-@keyframes sheetSlideUp {
+.page-enter {
+  animation: pageSettle 220ms ease-out both;
+}
+
+.check-pop {
+  animation: checkPop 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.float-soft {
+  animation: floatSoft 6s ease-in-out infinite;
+}
+
+@keyframes pageSettle {
   from {
     opacity: 0;
-    transform: translateY(20px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+  }
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -119,10 +192,31 @@
   }
 }
 
+@keyframes checkPop {
+  0% {
+    transform: scale(0.8);
+  }
+  55% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes floatSoft {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
 @keyframes breatheCalm {
   0%, 100% {
     transform: scale(1);
-    opacity: 0.7;
+    opacity: 0.72;
   }
   50% {
     transform: scale(1.16);
@@ -134,14 +228,36 @@
   animation: breatheCalm 8s ease-in-out infinite;
 }
 
+/* Balanced Headlines */
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sheet-enter,
   .fade-enter,
+  .page-enter,
+  .check-pop,
+  .float-soft,
   .breathe-ring {
     animation: none;
+  }
+  .asaa-interactive:hover,
+  .asaa-interactive:active,
+  .clay-btn:active {
+    transform: none;
   }
 }
 
 .pb-safe {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.6rem, env(safe-area-inset-bottom));
+}
+
+/* Hide scrollbars cleanly on horizontal chip strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

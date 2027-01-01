@@ -18,6 +18,7 @@ import {
   Circle,
   Loader2,
   MessageCircle,
+  Wind,
 } from 'lucide-react';
 import {
   EnergyLevel,
@@ -32,6 +33,8 @@ import {
 import { ASAA_MASCOT_IMG } from '../data/initialState';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { BottomSheet } from '../components/BottomSheet';
+import { PasteActions } from '../components/PasteActions';
+import { PageHeader } from '../components/PageHeader';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 
 interface WellnessScreenProps {
@@ -54,6 +57,7 @@ interface WellnessScreenProps {
   ) => void;
   onUpdatePreferences: (partial: Partial<UserPreferences>) => void;
   onUpdateEntertainment: (next: EntertainmentWorkspace) => void;
+  onOpenPreferences: () => void;
   onNavigate: (screen: ScreenId) => void;
 }
 
@@ -117,6 +121,7 @@ export function WellnessScreen({
   onSaveBrainDump,
   onUpdatePreferences,
   onUpdateEntertainment,
+  onOpenPreferences,
   onNavigate,
 }: WellnessScreenProps) {
   const [overwhelmedOpen, setOverwhelmedOpen] = useState(false);
@@ -130,14 +135,20 @@ export function WellnessScreen({
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
 
+  const configuredBreakMins = Math.max(1, preferences.breakDurationMinutes || 10);
   const [showBreakPill, setShowBreakPill] = useState(false);
-  const [breakSecondsLeft, setBreakSecondsLeft] = useState(600);
+  const [breakSecondsLeft, setBreakSecondsLeft] = useState(configuredBreakMins * 60);
   const [breakRunning, setBreakRunning] = useState(false);
 
   // Entertainment inputs
   const [newAnimeTitle, setNewAnimeTitle] = useState('');
   const [newMovieTitle, setNewMovieTitle] = useState('');
   const [newMovieWhen, setNewMovieWhen] = useState('');
+
+  // Interactive 4-4-6 Breathing Reset state
+  const [breathRunning, setBreathRunning] = useState(false);
+  const [breathTick, setBreathTick] = useState(0); // 0..13 (4 inhale + 4 hold + 6 exhale)
+  const [breathCycles, setBreathCycles] = useState(0);
 
   useEffect(() => {
     if (!breakRunning || breakSecondsLeft <= 0) return;
@@ -147,9 +158,30 @@ export function WellnessScreen({
     return () => window.clearInterval(id);
   }, [breakRunning, breakSecondsLeft]);
 
+  useEffect(() => {
+    if (!breathRunning) return;
+    const id = window.setInterval(() => {
+      setBreathTick((prev) => {
+        if (prev >= 13) {
+          setBreathCycles((c) => c + 1);
+          return 0;
+        }
+        return prev + 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [breathRunning]);
+
+  const breathPhase =
+    breathTick < 4
+      ? { label: 'Inhale', secsLeft: 4 - breathTick, scale: 'scale-115', bg: 'bg-surface-lavender text-primary' }
+      : breathTick < 8
+        ? { label: 'Hold', secsLeft: 8 - breathTick, scale: 'scale-115', bg: 'bg-surface-academic text-on-surface-academic' }
+        : { label: 'Exhale', secsLeft: 14 - breathTick, scale: 'scale-95', bg: 'bg-surface-sage text-on-surface-sage' };
+
   const handleBreakClick = () => {
     setShowBreakPill(true);
-    setBreakSecondsLeft(600);
+    setBreakSecondsLeft(configuredBreakMins * 60);
     setBreakRunning(true);
   };
 
@@ -202,25 +234,25 @@ export function WellnessScreen({
 
   return (
     <div className="flex flex-col">
-      {/* Header */}
-      <header className="px-page-margin md:px-10 pt-gutter-xl md:pt-10 pb-gutter-md flex items-center justify-between gap-gutter-md">
-        <h1 className="font-headline text-[24px] leading-[30px] md:text-[30px] tracking-[-0.2px] font-bold text-on-surface">
-          Wellness
-        </h1>
-        <div className="w-10 h-10 rounded-full overflow-hidden bg-surface-lavender border border-outline-strong clay-card shrink-0">
-          <ImageWithFallback
-            src={ASAA_MASCOT_IMG}
-            alt="ASAA app logo"
-            className="w-full h-full object-cover scale-[1.22]"
-            fallbackLabel="A"
-            fallbackTone="lavender"
-          />
-        </div>
-      </header>
+      <PageHeader
+        title="Reset"
+        subtitle="Calm pacing, breaks & settings"
+        actions={
+          <div className="w-10 h-10 rounded-full overflow-hidden bg-surface-lavender border border-outline-strong asaa-card shrink-0">
+            <ImageWithFallback
+              src={ASAA_MASCOT_IMG}
+              alt="ASAA app logo"
+              className="w-full h-full object-cover scale-[1.22]"
+              fallbackLabel="A"
+              fallbackTone="lavender"
+            />
+          </div>
+        }
+      />
 
-      <main className="px-page-margin md:px-10 grid grid-cols-1 md:grid-cols-12 gap-gutter-lg md:gap-6 items-start">
+      <main className="px-5 md:px-10 grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-6 items-start">
         {/* Left Column: Three Calm Action Buttons + Mood/Energy + Break Timer */}
-        <section className="md:col-span-7 flex flex-col gap-gutter-lg">
+        <section className="md:col-span-7 flex flex-col gap-4 md:gap-5">
           <button
             type="button"
             onClick={() => {
@@ -229,50 +261,56 @@ export function WellnessScreen({
               setAiError(null);
               setOverwhelmedOpen(true);
             }}
-            className="w-full py-gutter-xl px-gutter-xl rounded-2xl bg-surface-peach text-on-surface-peach border border-outline clay-card flex items-center justify-between gap-gutter-md active:scale-[0.98] transition-transform"
+            className="group w-full py-5 px-6 rounded-3xl bg-surface-peach text-on-surface-peach border border-outline asaa-card asaa-interactive flex items-center justify-between gap-4"
           >
-            <div className="flex items-center gap-gutter-md">
-              <Cloud className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span className="font-title text-[18px] leading-[24px] font-bold text-left">
+            <div className="flex items-center gap-3.5">
+              <span className="w-10 h-10 rounded-2xl bg-white/65 flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
+                <Cloud className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <span className="font-title text-[17px] leading-[22px] font-bold text-left">
                 I&rsquo;m feeling overwhelmed
               </span>
             </div>
-            <ArrowRight className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <ArrowRight className="w-5 h-5 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             onClick={handleBreakClick}
-            className="w-full py-gutter-xl px-gutter-xl rounded-2xl bg-surface-lavender text-on-surface-lavender border border-outline clay-card flex items-center justify-between gap-gutter-md active:scale-[0.98] transition-transform"
+            className="group w-full py-5 px-6 rounded-3xl bg-surface-lavender text-on-surface-lavender border border-outline asaa-card asaa-interactive flex items-center justify-between gap-4"
           >
-            <div className="flex items-center gap-gutter-md">
-              <Coffee className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
-              <span className="font-title text-[18px] leading-[24px] font-bold text-left">
+            <div className="flex items-center gap-3.5">
+              <span className="w-10 h-10 rounded-2xl bg-white/65 flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
+                <Coffee className="w-5 h-5 text-primary" aria-hidden="true" />
+              </span>
+              <span className="font-title text-[17px] leading-[22px] font-bold text-left">
                 I need a break
               </span>
             </div>
-            <ArrowRight className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
+            <ArrowRight className="w-5 h-5 text-primary shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="w-full py-gutter-xl px-gutter-xl rounded-2xl bg-surface-sage text-on-surface-sage border border-outline clay-card flex items-center justify-between gap-gutter-md active:scale-[0.98] transition-transform"
+            className="group w-full py-5 px-6 rounded-3xl bg-surface-sage text-on-surface-sage border border-outline asaa-card asaa-interactive flex items-center justify-between gap-4"
           >
-            <div className="flex items-center gap-gutter-md">
-              <Leaf className="w-5 h-5 text-success shrink-0" aria-hidden="true" />
-              <span className="font-title text-[18px] leading-[24px] font-bold text-left">
+            <div className="flex items-center gap-3.5">
+              <span className="w-10 h-10 rounded-2xl bg-white/65 flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
+                <Leaf className="w-5 h-5 text-success" aria-hidden="true" />
+              </span>
+              <span className="font-title text-[17px] leading-[22px] font-bold text-left">
                 I&rsquo;m ready to continue
               </span>
             </div>
-            <ArrowRight className="w-5 h-5 text-success shrink-0" aria-hidden="true" />
+            <ArrowRight className="w-5 h-5 text-success shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </button>
 
           {showBreakPill && (
-            <div className="bg-surface rounded-2xl p-gutter-lg border border-outline clay-card flex items-center justify-between gap-gutter-md fade-enter">
+            <div className="bg-surface rounded-3xl p-5 border border-outline asaa-card flex items-center justify-between gap-4 fade-enter">
               <div className="flex flex-col">
                 <span className="font-title text-[16px] font-bold text-on-surface">
-                  Take 10 minutes. Water &amp; stretch.
+                  Take {configuredBreakMins} minutes. Water &amp; stretch.
                 </span>
                 <span className="font-body text-[12px] text-secondary-text">
                   {breakSecondsLeft === 0 ? 'Welcome back whenever you are ready.' : 'Tap timer to pause or resume'}
@@ -281,17 +319,69 @@ export function WellnessScreen({
               <button
                 type="button"
                 onClick={() => setBreakRunning((r) => !r)}
-                className="font-mono text-[16px] font-semibold text-primary tabular-nums px-gutter-md py-gutter-xs rounded-full bg-surface-lavender shrink-0"
+                className="font-mono text-[16px] font-semibold text-primary tabular-nums px-4 py-1.5 rounded-full bg-surface-lavender shrink-0 hover:bg-primary hover:text-white transition-colors"
               >
                 {String(breakMins).padStart(2, '0')}:{String(breakSecs).padStart(2, '0')}
               </button>
             </div>
           )}
 
+          {/* Interactive 4-4-6 Breathing Reset Orb */}
+          <section
+            aria-label="Guided breathing"
+            className="bg-surface rounded-3xl p-5 border border-outline asaa-card flex items-center justify-between gap-4"
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              <button
+                type="button"
+                onClick={() => setBreathRunning((r) => !r)}
+                aria-label={breathRunning ? 'Pause breathing exercise' : 'Start breathing exercise'}
+                className={`relative w-16 h-16 rounded-full shrink-0 flex flex-col items-center justify-center transition-transform duration-1000 ease-in-out border border-outline cursor-pointer ${
+                  breathRunning ? `${breathPhase.scale} ${breathPhase.bg}` : 'scale-100 bg-surface-lavender/60 text-primary hover:scale-105'
+                }`}
+              >
+                {breathRunning ? (
+                  <span className="font-mono text-[18px] font-bold tabular-nums leading-none">
+                    {breathPhase.secsLeft}
+                  </span>
+                ) : (
+                  <Wind className="w-6 h-6" aria-hidden="true" />
+                )}
+              </button>
+              <div className="min-w-0">
+                <h2 className="font-title text-[16px] font-bold text-on-surface">
+                  {breathRunning ? `${breathPhase.label} slowly` : '1-minute breath reset'}
+                </h2>
+                <p className="font-body text-[12px] text-secondary-text mt-0.5 tabular-nums">
+                  {breathRunning
+                    ? `4-4-6 rhythm · ${breathCycles} cycle${breathCycles === 1 ? '' : 's'} done`
+                    : 'Tap the orb to follow a calm 4-4-6 cycle'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (breathRunning) {
+                  setBreathRunning(false);
+                } else {
+                  setBreathRunning(true);
+                }
+              }}
+              className={`min-h-[40px] px-4 rounded-full font-label text-[12px] font-bold shrink-0 transition-all cursor-pointer ${
+                breathRunning
+                  ? 'bg-background text-secondary-text border border-outline hover:text-on-surface'
+                  : 'bg-primary text-on-primary clay-btn'
+              }`}
+            >
+              {breathRunning ? 'Pause' : 'Start'}
+            </button>
+          </section>
+
           {/* Entertainment & Screen-Time Planner */}
           <section
             aria-label="Entertainment and leisure"
-            className="bg-surface rounded-2xl p-gutter-xl border border-outline clay-card flex flex-col gap-gutter-md"
+            className="bg-surface rounded-3xl p-5 md:p-6 border border-outline asaa-card flex flex-col gap-4"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-title text-[17px] font-bold text-on-surface">
@@ -449,22 +539,29 @@ export function WellnessScreen({
                   setNewMovieTitle('');
                   setNewMovieWhen('');
                 }}
-                className="grid grid-cols-3 gap-2"
+                className="flex items-center gap-2"
               >
                 <input
                   type="text"
                   value={newMovieTitle}
                   onChange={(e) => setNewMovieTitle(e.target.value)}
                   placeholder="Movie title"
-                  className="col-span-2 rounded-xl border border-outline bg-background px-gutter-md py-1.5 font-body text-[13px]"
+                  className="flex-1 min-w-0 rounded-xl border border-outline bg-background px-gutter-md py-1.5 font-body text-[13px]"
                 />
                 <input
                   type="text"
                   value={newMovieWhen}
                   onChange={(e) => setNewMovieWhen(e.target.value)}
                   placeholder="When?"
-                  className="rounded-xl border border-outline bg-background px-gutter-sm py-1.5 font-body text-[13px]"
+                  className="w-24 shrink-0 rounded-xl border border-outline bg-background px-gutter-sm py-1.5 font-body text-[13px]"
                 />
+                <button
+                  type="submit"
+                  aria-label="Add movie"
+                  className="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                </button>
               </form>
             </div>
           </section>
@@ -472,18 +569,18 @@ export function WellnessScreen({
 
         {/* Right Column: Profile, Mood/Energy Check-in, Cloud Sync & Backup */}
         <section className="md:col-span-5 flex flex-col gap-gutter-md">
-          <div className="bg-surface rounded-2xl p-gutter-xl border border-outline clay-card flex flex-col gap-gutter-md">
+          <div className="bg-surface rounded-3xl p-5 md:p-6 border border-outline asaa-card flex flex-col gap-4">
             <div className="flex items-center justify-between">
               <h2 className="font-title text-[18px] font-bold text-on-surface">
                 {preferences.name}
               </h2>
               <button
                 type="button"
-                onClick={() => onNavigate('onboarding')}
+                onClick={onOpenPreferences}
                 className="inline-flex items-center gap-1 font-label text-[12px] font-bold text-primary hover:underline"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Edit setup</span>
+                <span>My Profile &amp; Preferences</span>
               </button>
             </div>
 
@@ -571,7 +668,7 @@ export function WellnessScreen({
           <button
             type="button"
             onClick={() => onNavigate('social-inbox')}
-            className="w-full text-left bg-surface-lavender rounded-2xl p-gutter-lg border border-outline clay-card flex items-center justify-between gap-gutter-sm hover:border-outline-strong active:scale-[0.99] transition-transform"
+            className="group w-full text-left bg-surface-lavender rounded-3xl p-5 border border-outline asaa-card asaa-interactive flex items-center justify-between gap-3"
           >
             <div className="flex items-center gap-gutter-md min-w-0">
               <span className="w-10 h-10 rounded-full bg-surface text-primary flex items-center justify-center shrink-0">
@@ -596,7 +693,7 @@ export function WellnessScreen({
           <PWAInstallButton variant="card" />
 
           {/* Account Sync & JSON Backup */}
-          <div className="bg-surface-cream rounded-2xl p-gutter-lg border border-outline flex flex-col gap-gutter-sm">
+          <div className="bg-surface-cream rounded-3xl p-5 border border-outline asaa-card flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
               <span className="font-title text-[15px] font-bold text-on-surface">
                 Account &amp; backup
@@ -683,13 +780,25 @@ export function WellnessScreen({
             </p>
           </div>
 
-          <textarea
-            rows={3}
-            value={brainDumpText}
-            onChange={(e) => setBrainDumpText(e.target.value)}
-            placeholder="Separate items with commas or new lines..."
-            className="w-full rounded-xl border border-outline bg-background p-gutter-md font-body text-[14px] text-on-surface focus:border-primary"
-          />
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="wellness-brain-dump"
+                className="font-label text-[12.5px] font-bold text-on-surface"
+              >
+                What is on your mind?
+              </label>
+              <PasteActions value={brainDumpText} onChange={setBrainDumpText} />
+            </div>
+            <textarea
+              id="wellness-brain-dump"
+              rows={4}
+              value={brainDumpText}
+              onChange={(e) => setBrainDumpText(e.target.value)}
+              placeholder="Separate items with commas or new lines..."
+              className="w-full min-h-[116px] shrink-0 rounded-2xl border border-outline-strong/70 bg-background p-3.5 font-body text-[15px] leading-relaxed text-on-surface focus:border-primary focus:bg-surface outline-none resize-y"
+            />
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
             <button

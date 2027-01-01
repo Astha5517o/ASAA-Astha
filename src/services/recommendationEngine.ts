@@ -1,9 +1,10 @@
 import {
   AppState,
-  PriorityTask,
   StudyChapter,
   StudySubject,
 } from '../types';
+import { getISTHourNow, getPreferredDuration } from './taskParser';
+import { scoreAndPrioritizeTasks } from './priorityEngine';
 
 export interface NextRecommendation {
   title: string;
@@ -15,84 +16,55 @@ export interface NextRecommendation {
 }
 
 export function getNextTaskRecommendation(state: AppState): NextRecommendation {
-  const { tasks, timeline, preferences, subjects } = state;
-  const hour = new Date().getHours();
-  const pendingTasks = tasks.filter((t) => !t.done);
-  const energy = preferences.energyLevel;
+  const { preferences, subjects } = state;
+  const hour = getISTHourNow();
   const mode = preferences.planningMode;
+  const energy = preferences.energyLevel;
 
-  if (pendingTasks.length === 0) {
+  const ranked = scoreAndPrioritizeTasks(state)
+    .filter((s) => !s.task.done)
+    .sort((a, b) => b.score - a.score);
+
+  if (ranked.length === 0) {
     const rev = getRevisionRecommendations(subjects)[0];
     if (rev) {
       return {
         title: `${rev.subjectName}: ${rev.chapter.title}`,
         reason: rev.reason,
         subject: rev.subjectName,
-        durationMinutes: energy === 'low' ? 15 : 25,
+        durationMinutes: getPreferredDuration(rev.subjectName, preferences),
         objective: rev.chapter.objective || 'Calm revision session',
       };
     }
     return {
       title: 'Calm break & plan reset',
-      reason: 'All priority tasks for today are done. Take a breather.',
+      reason: 'All priority tasks are done. Enjoy your break.',
       subject: 'Wellness',
-      durationMinutes: 15,
-      objective: 'Drink water, stretch, and rest your eyes',
+      durationMinutes: preferences.breakDurationMinutes ?? 15,
+      objective: preferences.preferredBreakActivities || 'Drink water, stretch, and rest your eyes',
     };
   }
 
-  // Score each pending task gently based on priority, deadline, duration, energy, mode, and time of day
-  const scored = pendingTasks.map((task) => {
-    let score = 0;
-    if (task.priority === 'high') score += 30;
-    if (task.priority === 'medium') score += 18;
-    if (task.priority === 'low') score += 8;
-
-    if (task.deadline) {
-      score += 22;
-    }
-
-    if (energy === 'low' || mode === 'low-energy') {
-      score += task.durationMinutes <= 25 ? 20 : -5;
-    } else if (energy === 'high' && hour >= 7 && hour <= 12) {
-      if (task.subject === 'Physics' || task.subject === 'Maths' || task.subject === 'Chemistry') {
-        score += 14;
-      }
-    }
-
-    if (mode === 'busy-noisy') {
-      if (task.category === 'Study' || task.subject === 'Chemistry' || task.subject === 'English') {
-        score += 12;
-      }
-    }
-
-    if (hour >= 15 && hour <= 18 && task.category === 'Project') {
-      score += 12;
-    }
-
-    const onTodaySchedule = timeline.some(
-      (b) => !b.done && !b.movedToTomorrow && b.linkedTaskId === task.id
-    );
-    if (onTodaySchedule) score += 10;
-
-    return { task, score };
-  });
-
-  scored.sort((a, b) => b.score - a.score);
-  const top: PriorityTask = scored[0].task;
+  const best = ranked[0];
+  const top = best.task;
 
   const reasons: string[] = [];
-  if (top.priority === 'high') reasons.push('high priority');
-  if (top.deadline) reasons.push(`due ${top.deadline}`);
-  if (energy === 'low' || mode === 'low-energy') reasons.push('gentle short session');
-  else if (mode === 'busy-noisy') reasons.push('fits a busy home');
-  else reasons.push('best fit for right now');
+  if (best.reason) reasons.push(best.reason);
+  if (mode === 'low-energy' || energy === 'low') reasons.push('low-energy pick');
+  else if (mode === 'busy-noisy') reasons.push('noisy-home friendly');
+  else if (hour >= 15 && hour <= 19 && top.category === 'Project') reasons.push('great afternoon build slot');
+
+  // Preserve the user's chosen duration — never silently shorten it!
+  const chosenDuration =
+    top.durationMinutes && top.durationMinutes > 0
+      ? top.durationMinutes
+      : getPreferredDuration(top.subject || 'Study', preferences);
 
   return {
     title: top.title,
-    reason: reasons.join(' · '),
+    reason: reasons.slice(0, 2).join(' · ') || 'Best fit right now',
     subject: top.subject || 'Focus',
-    durationMinutes: energy === 'low' ? Math.min(20, top.durationMinutes || 20) : (top.durationMinutes || 25),
+    durationMinutes: chosenDuration,
     objective: top.objective || `Make calm progress on ${top.title}`,
     linkedTaskId: top.id,
   };

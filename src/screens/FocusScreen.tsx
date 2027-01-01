@@ -1,6 +1,14 @@
-import { useEffect, useState } from 'react';
-import { X, Pause, Play, Check, RotateCcw, Pencil } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { X, Pause, Play, Check, RotateCcw, Pencil, Bell, BellOff } from 'lucide-react';
 import { FocusConfig, FocusSessionRecord } from '../types';
+import {
+  areAlertsEnabled,
+  getNotificationPermission,
+  requestNotificationPermission,
+  sendAppNotification,
+  setAlertsEnabled,
+  unlockAlertAudio,
+} from '../services/notificationService';
 
 interface FocusScreenProps {
   config: FocusConfig;
@@ -10,9 +18,20 @@ interface FocusScreenProps {
 }
 
 const PRESETS = [
-  { label: '25 / 5', focus: 25, rest: 5 },
-  { label: '50 / 10', focus: 50, rest: 10 },
+  { label: '25m', focus: 25, rest: 5 },
+  { label: '40m', focus: 40, rest: 8 },
+  { label: '50m', focus: 50, rest: 10 },
+  { label: '60m', focus: 60, rest: 10 },
+  { label: '75m', focus: 75, rest: 15 },
+  { label: '90m', focus: 90, rest: 15 },
 ];
+
+function computeRecommendedBreak(focusMins: number): number {
+  if (focusMins <= 30) return 5;
+  if (focusMins <= 45) return 8;
+  if (focusMins <= 60) return 10;
+  return 15;
+}
 
 export function FocusScreen({
   config,
@@ -20,28 +39,106 @@ export function FocusScreen({
   onExit,
   onComplete,
 }: FocusScreenProps) {
-  const [durationMinutes, setDurationMinutes] = useState(config.durationMinutes || 25);
-  const [breakMinutes, setBreakMinutes] = useState(config.breakMinutes || 5);
+  const initialFocus = config.durationMinutes && config.durationMinutes > 0 ? config.durationMinutes : 50;
+  const initialBreak = config.breakMinutes && config.breakMinutes > 0 ? config.breakMinutes : computeRecommendedBreak(initialFocus);
+  const [durationMinutes, setDurationMinutes] = useState(initialFocus);
+  const [breakMinutes, setBreakMinutes] = useState(initialBreak);
   const [phase, setPhase] = useState<'focus' | 'break' | 'journal'>('focus');
-  const [secondsLeft, setSecondsLeft] = useState((config.durationMinutes || 25) * 60);
+  const [secondsLeft, setSecondsLeft] = useState(initialFocus * 60);
   const [paused, setPaused] = useState(false);
   const [objective, setObjective] = useState(config.objective || 'Focus calmly on one small goal');
   const [editingObjective, setEditingObjective] = useState(false);
   const [customMinutesInput, setCustomMinutesInput] = useState('');
   const [finishedNote, setFinishedNote] = useState('');
   const [showHistory, setShowHistory] = useState(false);
+  const [capturedFocusMins, setCapturedFocusMins] = useState<number | null>(null);
+  const [alertsOn, setAlertsOn] = useState<boolean>(() => areAlertsEnabled());
+  const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>(() =>
+    getNotificationPermission()
+  );
+
+  const endTimeRef = useRef<number | null>(null);
+  const notifiedPhaseRef = useRef<string | null>(null);
+  const origTitleRef = useRef<string>(typeof document !== 'undefined' ? document.title : 'ASAA');
 
   const totalSeconds = (phase === 'break' ? breakMinutes : durationMinutes) * 60;
   const elapsedSeconds = Math.max(0, totalSeconds - secondsLeft);
   const progress = totalSeconds > 0 ? secondsLeft / totalSeconds : 0;
 
+  // Accurate wall-clock timer (keeps ticking even when phone locks or tab sleeps!)
   useEffect(() => {
-    if (paused || secondsLeft <= 0 || phase === 'journal') return;
-    const id = window.setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
+    if (paused || phase === 'journal' || secondsLeft <= 0) {
+      endTimeRef.current = null;
+      return;
+    }
+    if (endTimeRef.current === null) {
+      endTimeRef.current = Date.now() + secondsLeft * 1000;
+    }
+    const tick = () => {
+      if (endTimeRef.current === null) return;
+      const remaining = Math.max(0, Math.ceil((endTimeRef.current - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+    };
+    const id = window.setInterval(tick, 500);
     return () => window.clearInterval(id);
-  }, [paused, secondsLeft, phase]);
+  }, [paused, phase, secondsLeft > 0]);
+
+  // Fire chime + vibration + PWA/browser notification when Focus or Break hits 0
+  useEffect(() => {
+    if (phase === 'journal') return;
+    if (secondsLeft === 0 && totalSeconds > 0) {
+      const marker = `${phase}-${totalSeconds}`;
+      if (notifiedPhaseRef.current === marker) return;
+      notifiedPhaseRef.current = marker;
+      if (phase === 'focus') {
+        sendAppNotification(
+          'ASAA · Focus session complete!',
+          `Finished ${durationMinutes}m of ${config.title}. Take a calm ${breakMinutes}m break.`,
+          'timer-done'
+        );
+      } else {
+        sendAppNotification(
+          'ASAA · Break finished',
+          `Ready when you are to start your next block.`,
+          'break-done'
+        );
+      }
+    } else if (secondsLeft > 0) {
+      notifiedPhaseRef.current = null;
+    }
+  }, [secondsLeft, phase, totalSeconds, durationMinutes, breakMinutes, config.title]);
+
+  // Keep live countdown visible in browser tab title
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const saved = origTitleRef.current;
+    if (phase === 'journal') {
+      document.title = saved;
+    } else {
+      const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+      const ss = String(secondsLeft % 60).padStart(2, '0');
+      document.title = `${mm}:${ss} · ${phase === 'break' ? 'Break' : config.subject} · ASAA`;
+    }
+    return () => {
+      document.title = saved;
+    };
+  }, [secondsLeft, phase, config.subject]);
+
+  const handleToggleAlerts = async () => {
+    unlockAlertAudio();
+    if (!alertsOn) {
+      setAlertsOn(true);
+      setAlertsEnabled(true);
+      const perm = await requestNotificationPermission();
+      setNotifPerm(perm);
+    } else if (notifPerm === 'default') {
+      const perm = await requestNotificationPermission();
+      setNotifPerm(perm);
+    } else {
+      setAlertsOn(false);
+      setAlertsEnabled(false);
+    }
+  };
 
   const minutes = Math.floor(secondsLeft / 60);
   const seconds = secondsLeft % 60;
@@ -58,10 +155,10 @@ export function FocusScreen({
   const handleApplyCustom = (e: React.FormEvent) => {
     e.preventDefault();
     const val = Number(customMinutesInput);
-    if (!val || val < 1 || val > 180) return;
+    if (!val || val < 1 || val > 240) return;
     setPhase('focus');
     setDurationMinutes(val);
-    setBreakMinutes(Math.max(5, Math.round(val / 5)));
+    setBreakMinutes(computeRecommendedBreak(val));
     setSecondsLeft(val * 60);
     setCustomMinutesInput('');
     setPaused(false);
@@ -69,7 +166,11 @@ export function FocusScreen({
 
   const handleSaveJournal = (e: React.FormEvent) => {
     e.preventDefault();
-    const loggedMinutes = Math.max(1, Math.round(elapsedSeconds / 60) || durationMinutes);
+    const fallbackMins =
+      phase === 'focus'
+        ? Math.max(1, Math.round(elapsedSeconds / 60) || durationMinutes)
+        : durationMinutes;
+    const loggedMinutes = capturedFocusMins ?? fallbackMins;
     onComplete(loggedMinutes, { ...config, objective, durationMinutes, breakMinutes }, finishedNote.trim());
   };
 
@@ -138,6 +239,29 @@ export function FocusScreen({
           </button>
 
           <div className="flex items-center gap-gutter-sm">
+            <button
+              type="button"
+              onClick={handleToggleAlerts}
+              title={
+                alertsOn
+                  ? notifPerm === 'granted'
+                    ? 'Timer sound & notifications ON'
+                    : 'Sound ON · tap to enable phone notifications'
+                  : 'Timer alerts muted'
+              }
+              aria-label={alertsOn ? 'Timer alerts enabled' : 'Enable timer alerts'}
+              className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors ${
+                alertsOn
+                  ? 'bg-surface-lavender text-primary border-outline-strong'
+                  : 'bg-surface text-secondary-text border-outline'
+              }`}
+            >
+              {alertsOn ? (
+                <Bell className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <BellOff className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
             <button
               type="button"
               onClick={() => setShowHistory((h) => !h)}
@@ -222,7 +346,7 @@ export function FocusScreen({
                   <input
                     type="number"
                     min={1}
-                    max={180}
+                    max={240}
                     value={customMinutesInput}
                     onChange={(e) => setCustomMinutesInput(e.target.value)}
                     placeholder="Custom"
@@ -242,7 +366,16 @@ export function FocusScreen({
             </div>
 
             {/* Large Timer Circle */}
-            <div className="relative w-60 h-60 md:w-64 md:h-64 rounded-full bg-surface clay-card flex items-center justify-center">
+            <div className="relative flex items-center justify-center">
+              {!paused && secondsLeft > 0 && (
+                <div
+                  aria-hidden="true"
+                  className={`absolute -inset-3 rounded-full breathe-ring pointer-events-none ${
+                    phase === 'break' ? 'bg-surface-sage/55' : 'bg-surface-lavender/55'
+                  }`}
+                />
+              )}
+              <div className="relative w-60 h-60 md:w-64 md:h-64 rounded-full bg-surface clay-card flex items-center justify-center">
               <svg
                 className="absolute inset-0 w-full h-full -rotate-90"
                 viewBox="0 0 228 228"
@@ -290,6 +423,7 @@ export function FocusScreen({
                         ? 'Paused'
                         : 'Focus'}
                 </span>
+              </div>
               </div>
             </div>
 
@@ -357,7 +491,11 @@ export function FocusScreen({
           <footer className="grid grid-cols-2 gap-gutter-md pb-gutter-md max-w-md w-full mx-auto">
             <button
               type="button"
-              onClick={() => setPaused((p) => !p)}
+              onClick={() => {
+                unlockAlertAudio();
+                endTimeRef.current = null;
+                setPaused((p) => !p);
+              }}
               className="min-h-[54px] py-gutter-lg px-gutter-lg rounded-full bg-surface text-on-surface border border-outline clay-card flex items-center justify-center gap-gutter-sm active:scale-[0.97] transition-transform font-label text-[14px] font-bold"
             >
               {paused ? (
@@ -371,6 +509,10 @@ export function FocusScreen({
             <button
               type="button"
               onClick={() => {
+                if (phase === 'focus') {
+                  const mins = Math.max(1, Math.round(elapsedSeconds / 60) || durationMinutes);
+                  setCapturedFocusMins(mins);
+                }
                 setPaused(true);
                 setPhase('journal');
               }}
